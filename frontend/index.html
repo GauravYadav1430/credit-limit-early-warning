@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CreditGuard ML — Credit Limit Early Warning Platform</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body class="antialiased selection:bg-sky-500/30">
+
+  <header class="sticky top-0 z-40 border-b border-slate-800/80 bg-[#090e1a]/90 backdrop-blur-md">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-wrap items-center justify-between gap-4 py-3.5">
+        <div class="flex items-center gap-3">
+          <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 font-extrabold text-white shadow-lg shadow-sky-500/20">
+            CG
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="text-base font-bold tracking-tight text-white sm:text-lg">CreditGuard ML</h1>
+              <span class="rounded-md border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[11px] font-semibold text-sky-300">FastAPI + Scikit-Learn</span>
+            </div>
+            <p class="text-xs text-slate-400">Next-Month Credit Limit Breach Early Warning &bull; Gaurav Yadav (NIT Jalandhar)</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <div id="api-status-badge" class="flex items-center gap-2 rounded-full border border-slate-700 bg-slate-900 px-3 py-1 text-xs text-slate-300">
+            <span id="api-status-dot" class="h-2 w-2 rounded-full bg-amber-400"></span>
+            <span id="api-status-text">Connecting API...</span>
+          </div>
+          <a href="/docs" target="_blank" class="rounded-lg border border-slate-700 bg-slate-800/80 px-3 py-1.5 text-xs font-semibold text-slate-200 transition hover:border-sky-400/50 hover:text-sky-300">
+            Swagger API /docs &nearr;
+          </a>
+        </div>
+      </div>
+
+      <nav class="flex gap-2 overflow-x-auto pb-3" aria-label="Workspace Tabs">
+        <button data-tab="console" class="nav-tab active rounded-lg border border-slate-800 px-4 py-2 text-xs font-semibold text-slate-300 sm:text-sm">1. Alert Console</button>
+        <button data-tab="audit" class="nav-tab rounded-lg border border-slate-800 px-4 py-2 text-xs font-semibold text-slate-300 sm:text-sm">2. Customer Traceability</button>
+        <button data-tab="simulator" class="nav-tab rounded-lg border border-slate-800 px-4 py-2 text-xs font-semibold text-slate-300 sm:text-sm">3. Live ML Simulator</button>
+        <button data-tab="arena" class="nav-tab rounded-lg border border-slate-800 px-4 py-2 text-xs font-semibold text-slate-300 sm:text-sm">4. Model Arena &amp; Data Audit</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+
+    <!-- TAB 1: ALERT CONSOLE -->
+    <section id="tab-console" class="space-y-6">
+      <div class="glass-card rounded-2xl p-4 sm:p-5">
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-end">
+          <div class="lg:col-span-3">
+            <label for="month-select" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-400">1. Alert Month (t)</label>
+            <select id="month-select" class="w-full rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2.5 text-sm font-semibold text-white focus:border-sky-400 focus:outline-none"></select>
+          </div>
+          <div class="lg:col-span-3">
+            <label class="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-400">2. Monthly Alert Budget</label>
+            <div class="grid grid-cols-3 gap-2">
+              <button data-budget="5" class="budget-pill rounded-xl border border-slate-700 bg-slate-900 py-2 text-sm font-bold text-slate-300 transition hover:border-sky-400">Top 5</button>
+              <button data-budget="10" class="budget-pill active rounded-xl border border-slate-700 bg-slate-900 py-2 text-sm font-bold text-slate-300 transition hover:border-sky-400">Top 10</button>
+              <button data-budget="20" class="budget-pill rounded-xl border border-slate-700 bg-slate-900 py-2 text-sm font-bold text-slate-300 transition hover:border-sky-400">Top 20</button>
+            </div>
+          </div>
+          <div class="lg:col-span-3">
+            <label for="model-select" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-400">3. Active ML Model</label>
+            <select id="model-select" class="w-full rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2.5 text-sm font-semibold text-white focus:border-sky-400 focus:outline-none">
+              <option value="logistic_regression">Logistic Regression (Explainable)</option>
+              <option value="gradient_boosting">Gradient Boosting (Best AUC)</option>
+              <option value="random_forest">Random Forest (Ensemble)</option>
+            </select>
+          </div>
+          <div class="lg:col-span-3">
+            <div id="month-status-banner" class="rounded-xl border border-sky-500/30 bg-sky-500/10 px-3.5 py-2.5 text-xs">
+              <div id="month-status-title" class="font-bold text-sky-300">HISTORICAL TEST MONTH</div>
+              <div id="month-status-sub" class="mt-0.5 text-slate-300">Loading target month...</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div class="glass-card rounded-2xl p-4">
+          <div class="text-xs font-medium text-slate-400">Alerts Issued / Eligible</div>
+          <div id="kpi-alerts" class="font-mono-num mt-1 text-2xl font-bold text-white">--</div>
+          <div id="kpi-alerts-sub" class="mt-1 text-xs text-slate-400">Ranked before inspecting t+1</div>
+        </div>
+        <div class="glass-card rounded-2xl p-4">
+          <div class="text-xs font-medium text-slate-400">ML Confirmed Breaches</div>
+          <div id="kpi-ml-confirmed" class="font-mono-num mt-1 text-2xl font-bold text-emerald-400">--</div>
+          <div id="kpi-ml-prec" class="mt-1 text-xs text-slate-400">Known Precision: --</div>
+        </div>
+        <div class="glass-card rounded-2xl p-4">
+          <div class="text-xs font-medium text-slate-400">Baseline Confirmed Breaches</div>
+          <div id="kpi-base-confirmed" class="font-mono-num mt-1 text-2xl font-bold text-sky-300">--</div>
+          <div id="kpi-base-prec" class="mt-1 text-xs text-slate-400">Known Precision: --</div>
+        </div>
+        <div class="glass-card rounded-2xl p-4">
+          <div class="text-xs font-medium text-slate-400">Unknown / Forecast Outcomes</div>
+          <div id="kpi-unknown" class="font-mono-num mt-1 text-2xl font-bold text-amber-400">--</div>
+          <div class="mt-1 text-xs text-slate-400">No spend record in month t+1</div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
+        <div class="glass-card overflow-hidden rounded-2xl">
+          <div class="flex items-center justify-between border-b border-slate-800 px-5 py-3.5">
+            <div>
+              <h2 id="ml-table-title" class="text-sm font-bold text-white">ML Ranked Alert Queue</h2>
+              <p class="text-xs text-slate-400">Click any row to trace raw transactions &amp; model inputs</p>
+            </div>
+            <span class="rounded-md bg-sky-500/15 px-2.5 py-1 text-xs font-semibold text-sky-300">ML Priority</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="border-b border-slate-800 bg-slate-900/70 text-[11px] uppercase tracking-wider text-slate-400">
+                <tr>
+                  <th class="px-3 py-2.5">#</th>
+                  <th class="px-3 py-2.5">Cust</th>
+                  <th class="px-3 py-2.5 text-right">Spend (t)</th>
+                  <th class="px-3 py-2.5 text-right">Limit</th>
+                  <th class="px-3 py-2.5 text-right">Util %</th>
+                  <th class="px-3 py-2.5 text-right">ML Prob</th>
+                  <th class="px-3 py-2.5">Outcome (t+1)</th>
+                </tr>
+              </thead>
+              <tbody id="ml-alerts-tbody" class="divide-y divide-slate-800/70"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="glass-card overflow-hidden rounded-2xl">
+          <div class="flex items-center justify-between border-b border-slate-800 px-5 py-3.5">
+            <div>
+              <h2 class="text-sm font-bold text-white">Utilization Baseline Rule</h2>
+              <p class="text-xs text-slate-400">Simple benchmark: rank strictly by Spend / Limit</p>
+            </div>
+            <span class="rounded-md bg-slate-700/60 px-2.5 py-1 text-xs font-semibold text-slate-300">Baseline</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="border-b border-slate-800 bg-slate-900/70 text-[11px] uppercase tracking-wider text-slate-400">
+                <tr>
+                  <th class="px-3 py-2.5">#</th>
+                  <th class="px-3 py-2.5">Cust</th>
+                  <th class="px-3 py-2.5 text-right">Spend (t)</th>
+                  <th class="px-3 py-2.5 text-right">Limit</th>
+                  <th class="px-3 py-2.5 text-right">Util %</th>
+                  <th class="px-3 py-2.5 text-right">ML Prob</th>
+                  <th class="px-3 py-2.5">Outcome (t+1)</th>
+                </tr>
+              </thead>
+              <tbody id="base-alerts-tbody" class="divide-y divide-slate-800/70"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div class="glass-card rounded-2xl p-5 lg:col-span-7">
+          <h3 class="text-sm font-bold text-white">Portfolio Monthly Breach Rate (2004–2006)</h3>
+          <p class="mb-3 text-xs text-slate-400">Train (2004–2005) &bull; Historical Test (Jan–Nov 2006) &bull; Final Forecast (Dec 2006)</p>
+          <div class="h-64"><canvas id="breachTrendChart"></canvas></div>
+        </div>
+        <div class="glass-card rounded-2xl p-5 lg:col-span-5">
+          <h3 class="text-sm font-bold text-white">Precision on Known Outcomes (11 Test Months)</h3>
+          <p class="mb-3 text-xs text-slate-400">ML Models vs. Utilization Baseline across Budgets 5, 10, 20</p>
+          <div class="h-64"><canvas id="budgetCompareChart"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: CUSTOMER TRACEABILITY -->
+    <section id="tab-audit" class="hidden space-y-6">
+      <div class="glass-card rounded-2xl p-5">
+        <div class="flex flex-wrap items-end justify-between gap-4">
+          <div class="flex flex-wrap items-end gap-4">
+            <div>
+              <label for="audit-cust-select" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-400">Customer ID</label>
+              <select id="audit-cust-select" class="rounded-xl border border-slate-700 bg-slate-900 px-4 py-2 text-sm font-bold text-white focus:border-sky-400 focus:outline-none"></select>
+            </div>
+            <div>
+              <label for="audit-month-select" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-400">Focus Month (t)</label>
+              <select id="audit-month-select" class="rounded-xl border border-slate-700 bg-slate-900 px-4 py-2 text-sm font-bold text-white focus:border-sky-400 focus:outline-none"></select>
+            </div>
+            <button id="audit-load-btn" class="rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-sky-500">Trace Alert via API</button>
+          </div>
+          <div id="audit-profile-strip" class="flex flex-wrap gap-2 text-xs"></div>
+        </div>
+      </div>
+
+      <div id="audit-metrics-grid" class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6"></div>
+
+      <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div class="glass-card overflow-hidden rounded-2xl">
+          <div class="border-b border-slate-800 px-5 py-3.5">
+            <h3 id="audit-spend-title" class="text-sm font-bold text-white">Raw Source Spend Transactions (Month t)</h3>
+            <p class="text-xs text-slate-400">Directly reconciled from the `Spend` sheet in Credit Banking.xls</p>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-900/70 text-[11px] uppercase text-slate-400">
+                <tr>
+                  <th class="px-4 py-2.5">Sl No</th>
+                  <th class="px-4 py-2.5">Date</th>
+                  <th class="px-4 py-2.5">Category</th>
+                  <th class="px-4 py-2.5 text-right">Amount (INR)</th>
+                </tr>
+              </thead>
+              <tbody id="audit-spend-tbody" class="divide-y divide-slate-800/70"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="glass-card overflow-hidden rounded-2xl">
+          <div class="border-b border-slate-800 px-5 py-3.5">
+            <h3 id="audit-next-title" class="text-sm font-bold text-white">Repayment (Month t) &amp; Next-Month Spend (t+1)</h3>
+            <p class="text-xs text-slate-400">Strict calendar month t+1 verification — never pulls from t+2 or t+3</p>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-900/70 text-[11px] uppercase text-slate-400">
+                <tr>
+                  <th class="px-4 py-2.5">Type</th>
+                  <th class="px-4 py-2.5">Sl No</th>
+                  <th class="px-4 py-2.5">Date</th>
+                  <th class="px-4 py-2.5">Category</th>
+                  <th class="px-4 py-2.5 text-right">Amount (INR)</th>
+                </tr>
+              </thead>
+              <tbody id="audit-repay-next-tbody" class="divide-y divide-slate-800/70"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass-card overflow-hidden rounded-2xl">
+        <div class="border-b border-slate-800 px-5 py-3.5">
+          <h3 class="text-sm font-bold text-white">Complete Customer-Month Timeline (2004–2006)</h3>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-900/70 text-[11px] uppercase text-slate-400">
+              <tr>
+                <th class="px-3 py-2.5">Month</th>
+                <th class="px-3 py-2.5">Split</th>
+                <th class="px-3 py-2.5 text-right">Raw Spend</th>
+                <th class="px-3 py-2.5 text-right">Repayment</th>
+                <th class="px-3 py-2.5 text-right">Util %</th>
+                <th class="px-3 py-2.5 text-right">Prior Breach %</th>
+                <th class="px-3 py-2.5 text-right">Next-Mo Spend</th>
+                <th class="px-3 py-2.5">t+1 Outcome</th>
+              </tr>
+            </thead>
+            <tbody id="audit-history-tbody" class="divide-y divide-slate-800/70"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: LIVE ML SIMULATOR -->
+    <section id="tab-simulator" class="hidden space-y-6">
+      <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div class="glass-card rounded-2xl p-6 lg:col-span-5">
+          <h2 class="text-base font-bold text-white">Live ML Inference Simulator</h2>
+          <p class="mt-1 text-xs text-slate-400">Sends a live <code class="text-sky-300">POST /api/predict</code> call to FastAPI &rarr; scores with all 3 scikit-learn pipelines.</p>
+
+          <div class="mt-4 flex flex-wrap gap-2">
+            <button type="button" data-preset="a23" class="preset-btn rounded-lg border border-sky-500/40 bg-sky-500/10 px-2.5 py-1 text-[11px] font-semibold text-sky-300 hover:bg-sky-500/20">Preset: A23 (2006-03)</button>
+            <button type="button" data-preset="safe" class="preset-btn rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/20">Preset: ₹5L Low-Risk</button>
+            <button type="button" data-preset="micro" class="preset-btn rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 py-1 text-[11px] font-semibold text-rose-300 hover:bg-rose-500/20">Preset: ₹10k Breacher</button>
+          </div>
+
+          <form id="sim-form" class="mt-5 space-y-4">
+            <div>
+              <label class="mb-1 block text-xs font-semibold text-slate-300">Current Month Raw Spend (INR)</label>
+              <input id="sim-spend" type="number" step="0.01" min="0" value="1418502.23" required class="font-mono-num w-full rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2.5 text-sm text-white focus:border-sky-400 focus:outline-none" />
+            </div>
+            <div>
+              <label class="mb-1 block text-xs font-semibold text-slate-300">Assigned Credit Limit (INR)</label>
+              <input id="sim-limit" type="number" step="1" min="1" value="100001" required class="font-mono-num w-full rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2.5 text-sm text-white focus:border-sky-400 focus:outline-none" />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="mb-1 block text-xs font-semibold text-slate-300">Recorded Repayment (INR)</label>
+                <input id="sim-repay" type="number" step="0.01" min="0" value="420420.35" required class="font-mono-num w-full rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2.5 text-sm text-white focus:border-sky-400 focus:outline-none" />
+              </div>
+              <div>
+                <label class="mb-1 block text-xs font-semibold text-slate-300">Repayment Record?</label>
+                <select id="sim-has-repay" class="w-full rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2.5 text-sm text-white focus:border-sky-400 focus:outline-none">
+                  <option value="1" selected>Yes (1)</option>
+                  <option value="0">No Record (0)</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <div class="mb-1 flex justify-between text-xs font-semibold text-slate-300">
+                <label for="sim-prior">Prior Breach Frequency (Before Month t)</label>
+                <span id="sim-prior-val" class="font-mono-num text-sky-300">88.9%</span>
+              </div>
+              <input id="sim-prior" type="range" min="0" max="1" step="0.01" value="0.89" class="w-full accent-sky-500" />
+            </div>
+            <button type="submit" class="w-full rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 py-3 text-sm font-bold text-white shadow-lg shadow-sky-500/20 transition hover:brightness-110">
+              Run Live ML Prediction (POST /api/predict)
+            </button>
+          </form>
+        </div>
+
+        <div class="space-y-6 lg:col-span-7">
+          <div class="glass-card rounded-2xl p-6">
+            <div class="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Primary Model Probability (Logistic Regression)</div>
+                <div class="mt-2 flex items-baseline gap-3">
+                  <span id="sim-prob-main" class="font-mono-num text-4xl font-extrabold text-white">--%</span>
+                  <span id="sim-tier-badge" class="rounded-full px-3 py-1 text-xs font-bold">--</span>
+                </div>
+                <p id="sim-action" class="mt-2 text-xs text-slate-300">Submit inputs to invoke the FastAPI ML backend.</p>
+              </div>
+              <div class="grid grid-cols-3 gap-2.5 text-center">
+                <div class="rounded-xl border border-slate-800 bg-slate-900/80 px-3 py-2">
+                  <div class="text-[10px] text-slate-400">LogReg</div>
+                  <div id="sim-p-lr" class="font-mono-num mt-0.5 text-sm font-bold text-sky-300">--</div>
+                </div>
+                <div class="rounded-xl border border-slate-800 bg-slate-900/80 px-3 py-2">
+                  <div class="text-[10px] text-slate-400">GradBoost</div>
+                  <div id="sim-p-gb" class="font-mono-num mt-0.5 text-sm font-bold text-indigo-300">--</div>
+                </div>
+                <div class="rounded-xl border border-slate-800 bg-slate-900/80 px-3 py-2">
+                  <div class="text-[10px] text-slate-400">RandForest</div>
+                  <div id="sim-p-rf" class="font-mono-num mt-0.5 text-sm font-bold text-emerald-300">--</div>
+                </div>
+              </div>
+            </div>
+            <div class="mt-6">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Logistic Regression Feature Contribution (Log-Odds Impact)</h3>
+              <div id="sim-contrib-list" class="mt-3 space-y-2.5"></div>
+            </div>
+          </div>
+
+          <div class="glass-card rounded-2xl p-5">
+            <div class="mb-2 flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Live Backend JSON Response Inspector</span>
+              <span class="font-mono-num text-[11px] text-emerald-400">POST /api/predict &bull; 200 OK</span>
+            </div>
+            <pre id="sim-json-box" class="font-mono-num max-h-56 overflow-auto rounded-xl bg-slate-950 p-3.5 text-[11px] text-sky-200"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: MODEL ARENA & DATA AUDIT -->
+    <section id="tab-arena" class="hidden space-y-6">
+      <div class="glass-card overflow-hidden rounded-2xl">
+        <div class="border-b border-slate-800 px-5 py-4">
+          <h2 class="text-sm font-bold text-white">Full 11-Month Out-of-Time Backtest Leaderboard (2006-01 to 2006-11)</h2>
+          <p class="text-xs text-slate-400">Trained strictly on 2004–2005 (132 labeled examples: 81 breaches, 51 non-breaches). Evaluated on 307 eligible 2006 customer-months (144 labeled, 163 unknown).</p>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-900/70 text-[11px] uppercase text-slate-400">
+              <tr>
+                <th class="px-4 py-3">Model / Rule</th>
+                <th class="px-3 py-3 text-right">ROC-AUC</th>
+                <th class="px-3 py-3 text-right">PR-AUC</th>
+                <th class="px-3 py-3 text-center">Budget 5 (C / N / U &bull; Prec)</th>
+                <th class="px-3 py-3 text-center">Budget 10 (C / N / U &bull; Prec)</th>
+                <th class="px-3 py-3 text-center">Budget 20 (C / N / U &bull; Prec)</th>
+              </tr>
+            </thead>
+            <tbody id="arena-leaderboard-tbody" class="divide-y divide-slate-800/70"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div class="glass-card rounded-2xl p-5 lg:col-span-6">
+          <h3 class="text-sm font-bold text-white">Logistic Regression Standardized Coefficients</h3>
+          <p class="mb-3 text-xs text-slate-400">Negative credit limit coefficient (-1.37) shows lower-limit cards breach structurally more often</p>
+          <div class="h-60"><canvas id="coefChart"></canvas></div>
+        </div>
+        <div class="glass-card rounded-2xl p-5 lg:col-span-6">
+          <h3 class="text-sm font-bold text-white">Source Reconciliation &amp; Data Hygiene</h3>
+          <p class="mb-3 text-xs text-slate-400">Zero-variance check between Credit Banking.xls and processed customer-month dataset</p>
+          <div id="recon-grid" class="grid grid-cols-2 gap-3 text-xs"></div>
+        </div>
+      </div>
+
+      <div class="glass-card overflow-hidden rounded-2xl">
+        <div class="border-b border-slate-800 px-5 py-3.5">
+          <h3 class="text-sm font-bold text-white">5-Sheet Source Workbook Audit (PII Protection Verified)</h3>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-900/70 text-[11px] uppercase text-slate-400">
+              <tr>
+                <th class="px-4 py-2.5">Exact Sheet Name</th>
+                <th class="px-3 py-2.5 text-right">Rows</th>
+                <th class="px-3 py-2.5 text-right">Cols</th>
+                <th class="px-3 py-2.5">Date Range</th>
+                <th class="px-3 py-2.5">Status</th>
+                <th class="px-4 py-2.5">Audit Findings</th>
+              </tr>
+            </thead>
+            <tbody id="audit-sheets-tbody" class="divide-y divide-slate-800/70"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="mt-10 border-t border-slate-800/80 py-6 text-center text-xs text-slate-500">
+    Credit Limit Early Warning Platform &bull; Built by Gaurav Yadav (B.Tech CSE, NIT Jalandhar | AIRKRIT INDIA Pvt. Ltd.) &bull; FastAPI + Scikit-Learn + Chart.js
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

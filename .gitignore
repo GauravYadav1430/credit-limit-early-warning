@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.vscode/
+.DS_Store
+
+# Never upload raw Excel files containing personal contact PII (Curtomer_Info)
+*.xls
+*.xlsx
